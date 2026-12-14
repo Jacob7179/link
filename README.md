@@ -275,7 +275,7 @@ HTML, CSS, and vanilla JavaScript; hosted on GitHub Pages using the included Git
 
 See [`LICENSE`](LICENSE) for the project's license terms.
 
-This license does not apply to the images, audio, videos, or other media files in the `/assets` directory. All rights to these assets remain with their respective copyright owners.
+This license does not apply to the images, audio, videos, or other media files in the `/assets/icons` directory. All rights to these assets remain with their respective copyright owners.
 
 ## Hide or show the footer
 
