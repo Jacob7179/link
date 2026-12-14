@@ -1,7 +1,7 @@
 const preference = {
   "name": "Jacob",
   "handle": "@jacob7179",
-  "bio": "Hi, I’m Jacob 👋 IT student exploring programming, web development and technology.",
+  "bio": "Hi, I’m Jacob 👋 A tech enthusiast passionate about programming, web development, and exploring new technologies.",
   "avatar": "https://avatars.githubusercontent.com/u/70430960?v=4",
   "theme": "midnight",
   "shape": "rounded",
@@ -115,13 +115,15 @@ const preference = {
     "defaultCardIconPath": ""
   },
   "music": {
-    "path": "https://music.youtube.com/watch?v=Lpk3m6wLyrE",
-    "title": "Shower (Instrumental)",
+    "path": "https://youtu.be/wGbzuPMRGGU",
+    "title": "Evergreen - Official髭男Dism",
     "autoplay": true,
     "loop": true,
-    "volume": 0.35,
+    "volume": 0.1,
     "showPlayer": true,
-    "buttonOnly": true
+    "buttonOnly": true,
+    "startTime": 94,
+    "endTime": 163
   },
   "socialStyle": {
     "backgroundEnabled": true,
