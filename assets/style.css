@@ -117,5 +117,5 @@ body[data-disable-drag-select="on"] #profile img {
 html.page-ready .page-curtain .loading-error{visibility:hidden}
 
 /* Images must not become native long-press download targets. Links remain tappable. */
-#profile img{pointer-events:none!important;-webkit-touch-callout:none!important;-webkit-user-drag:none!important;user-select:none!important}
-#profile .avatar,#profile .link-icon,#profile .link-card,#profile .socials a{-webkit-touch-callout:none!important}
+body[data-disable-drag-select="on"] #profile img{pointer-events:none!important;-webkit-touch-callout:none!important;-webkit-user-drag:none!important;user-select:none!important}
+body[data-disable-drag-select="on"] #profile .avatar,body[data-disable-drag-select="on"] #profile .link-icon,body[data-disable-drag-select="on"] #profile .link-card,body[data-disable-drag-select="on"] #profile .socials a{-webkit-touch-callout:none!important}
