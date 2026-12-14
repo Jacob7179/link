@@ -115,3 +115,7 @@ body[data-disable-drag-select="on"] #profile img {
 .page-curtain .loading-error{position:absolute;left:0;right:0;top:calc(50% + 20px);padding:0 18px;text-align:center;font:500 12px/1.5 system-ui,sans-serif;color:#929aad}
 .page-curtain .loading-error[hidden]{display:none}
 html.page-ready .page-curtain .loading-error{visibility:hidden}
+
+/* Images must not become native long-press download targets. Links remain tappable. */
+#profile img{pointer-events:none!important;-webkit-touch-callout:none!important;-webkit-user-drag:none!important;user-select:none!important}
+#profile .avatar,#profile .link-icon,#profile .link-card,#profile .socials a{-webkit-touch-callout:none!important}

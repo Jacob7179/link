@@ -25,7 +25,7 @@ function icon(node,symbol,path,base){
  const src=assetURL(selected,base);
  node.replaceChildren();
  if(src){
-  const im=document.createElement('img');im.src=freshAsset(src);im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';
+  const im=document.createElement('img');im.src=freshAsset(src);im.alt='';im.draggable=false;im.loading='lazy';im.referrerPolicy='no-referrer';
   im.addEventListener('error',()=>{im.remove();node.classList.remove('has-image');node.textContent='↗'},{once:true});
   node.classList.add('has-image');node.append(im);
  }else{node.classList.remove('has-image');node.textContent=isImagePath(symbol)?'↗':symbol||'↗'}
@@ -62,7 +62,7 @@ function applyTheme(c,base){
  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=vars['--bg'];
 }
 /* YouTube and YouTube Music use the YouTube embedded player, not <audio>. */
-function youtubeEmbed(value,loop=true){
+function youtubeEmbed(value,loop=true,start=0,end=null){
  if(typeof value!=='string'||!value.trim())return null;
  let url;try{url=new URL(value.trim())}catch{return null}
  if(url.protocol!=='https:')return null;
@@ -82,12 +82,26 @@ function youtubeEmbed(value,loop=true){
  const base='https://www.youtube-nocookie.com/embed/';
  // A video URL plays that specific video; a playlist URL plays the playlist.
  const embed=new URL(base+(video?encodeURIComponent(video):'videoseries'));
- if(video){if(loop){embed.searchParams.set('loop','1');embed.searchParams.set('playlist',video)}else if(playlist)embed.searchParams.set('list',playlist)}
+ if(video){if(loop&&end===null&&start===0){embed.searchParams.set('loop','1');embed.searchParams.set('playlist',video)}else if(playlist)embed.searchParams.set('list',playlist)}
  else{embed.searchParams.set('list',playlist);if(loop)embed.searchParams.set('loop','1')}
  embed.searchParams.set('playsinline','1');
- return {url:embed.href};
+ if(start)embed.searchParams.set('start',String(start));
+ if(end!==null)embed.searchParams.set('end',String(end));
+ return {url:embed.href,video};
+}
+let musicCleanup=()=>{};
+let youtubeAPI;
+function loadYouTubeAPI(){
+ if(window.YT?.Player)return Promise.resolve(window.YT);
+ if(!youtubeAPI)youtubeAPI=new Promise((resolve,reject)=>{
+   const previous=window.onYouTubeIframeAPIReady;
+   window.onYouTubeIframeAPIReady=()=>{try{previous?.()}finally{resolve(window.YT)}};
+   const script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';script.onerror=()=>{youtubeAPI=null;reject(Error('YouTube API unavailable'))};document.head.append(script);
+ });
+ return youtubeAPI;
 }
 function setupMusic(c,base){
+ musicCleanup();musicCleanup=()=>{};
  let wrap=$('music-player');if(!wrap){wrap=document.createElement('section');wrap.id='music-player';wrap.className='music-player';wrap.setAttribute('aria-label','Background music');$('socials').after(wrap)}
  // Reset old media when switching profiles or updating the editor preview.
  wrap.replaceChildren();
@@ -96,17 +110,32 @@ function setupMusic(c,base){
  wrap.hidden=false;
  const buttonOnly=m.buttonOnly===true;
  const title=m.title||'Background music';
- const parsed=youtubeEmbed(m.path,m.loop!==false);
+ const start=Number(m.startTime??0),end=m.endTime==null||m.endTime===''?null:Number(m.endTime);
+ const warn=message=>{const note=document.createElement('small');note.setAttribute('role','status');note.textContent=message;wrap.append(note)};
+ if(!Number.isSafeInteger(start)||start<0||(end!==null&&(!Number.isSafeInteger(end)||end-start<15))){warn('Music start and end must be valid seconds, at least 15 seconds apart.');return}
+ const ranged=start>0||end!==null;
+ const looping=m.loop!==false;
+ const parsed=youtubeEmbed(m.path,looping,start,end);
  if(parsed){
    if(parsed.error){const error=document.createElement('small');error.textContent=parsed.error;error.setAttribute('role','status');wrap.append(error);return}
+   if(ranged&&!parsed.video){warn('Start/end playback requires a single YouTube video, not a playlist.');return}
    // YouTube requires a visible iframe player; never hide or shrink it into audio-only playback.
    const buildYouTube=()=>{
      const iframe=document.createElement('iframe');iframe.className='music-youtube';iframe.title=title+' — YouTube player';
      const url=new URL(parsed.url);
      if(buttonOnly)url.searchParams.set('autoplay','1'); // User pressed the button first.
+     if(ranged){url.searchParams.set('enablejsapi','1');if(location.origin!=='null')url.searchParams.set('origin',location.origin);url.searchParams.delete('list');}
      iframe.src=url.href;iframe.loading=buttonOnly?'eager':'lazy';
      iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';iframe.allowFullscreen=true;
      wrap.append(iframe);
+     if(ranged){
+       let active=true,player,timer,finished=false,invalid=false;
+       const stop=()=>{clearInterval(timer);timer=null};
+       const finish=()=>{if(finished||invalid)return;finished=true;stop();if(looping){player.seekTo(start,true);player.playVideo();finished=false}else{player.pauseVideo();player.seekTo(start,true)}};
+       const check=()=>{if(!active||!player?.getCurrentTime)return;const duration=player.getDuration();if(duration>0&&(start>=duration||(end!==null&&Math.min(end,duration)-start<15))){invalid=true;stop();player.pauseVideo();warn('Selected music range is too short for this video.');return}const t=player.getCurrentTime();if(t<start-0.3)player.seekTo(start,true);else if(end!==null&&t>=end)finish()};
+       musicCleanup=()=>{active=false;stop();player?.destroy()};
+       loadYouTubeAPI().then(YT=>{if(!active)return;player=new YT.Player(iframe,{events:{onReady:e=>{player=e.target;check();if(player.getPlayerState()===1&&!invalid)timer=setInterval(check,150)},onStateChange:e=>{player=e.target;stop();if(invalid)return;if(e.data===YT.PlayerState.PLAYING){finished=false;check();if(!invalid)timer=setInterval(check,150)}else if(e.data===YT.PlayerState.ENDED)finish()}}})}).catch(()=>{if(active)warn('YouTube range loop controls could not load.')});
+     }
      const note=document.createElement('small');note.textContent='Use the YouTube controls to play and adjust volume. Some tracks do not allow embedding.';wrap.append(note);
    };
    if(buttonOnly){
@@ -120,7 +149,18 @@ function setupMusic(c,base){
  }
  const src=assetURL(m.path,base);
  if(!src){const error=document.createElement('small');error.textContent='Invalid audio URL or path.';wrap.append(error);return}
- const audio=document.createElement('audio');audio.src=src;audio.loop=m.loop!==false;audio.preload='none';audio.volume=number(m.volume,0.35,0,1);audio.setAttribute('aria-label',title);
+ const audio=document.createElement('audio');audio.src=src;audio.loop=looping&&!ranged;audio.preload=ranged?'metadata':'none';audio.volume=number(m.volume,0.35,0,1);audio.setAttribute('aria-label',title);
+ if(ranged){
+   let invalid=false,finished=false;
+   const reset=()=>{audio.currentTime=start};
+   const finish=()=>{if(invalid||finished)return;finished=true;if(!looping)audio.pause();reset();if(looping){finished=false;audio.play().catch(()=>{})}};
+   audio.addEventListener('loadedmetadata',()=>{if(start>=audio.duration||(end!==null&&Math.min(end,audio.duration)-start<15)){invalid=true;audio.pause();warn('Selected music range is too short for this audio.');return}reset()});
+   audio.addEventListener('play',()=>{if(invalid){audio.pause();return}finished=false;if(audio.currentTime<start||(end!==null&&audio.currentTime>=end))reset()});
+   audio.addEventListener('seeking',()=>{if(!invalid&&(audio.currentTime<start||(end!==null&&audio.currentTime>=end)))reset()});
+   audio.addEventListener('timeupdate',()=>{if(end!==null&&audio.currentTime>=end)finish()});
+   audio.addEventListener('ended',finish);
+ }
+ musicCleanup=()=>{audio.pause();audio.removeAttribute('src');audio.load()};
  if(buttonOnly){
    const button=document.createElement('button');button.type='button';button.className='music-play-button';button.textContent='▶ Play music';
    button.setAttribute('aria-label','Play '+title);
@@ -144,7 +184,7 @@ function render(c,base=''){
   const a=document.createElement('a');a.className='link-card';a.href=safeUrl(l.url||'');if(a.href.startsWith('http')){a.target='_blank';a.rel='noopener noreferrer'}
   const ic=document.createElement('span');ic.className='link-icon';icon(ic,l.icon||'↗',l.iconPath||(c.assets||{}).defaultCardIconPath,base);
   const txt=document.createElement('span');txt.className='link-copy';const strong=document.createElement('strong');strong.textContent=l.title||'Untitled link';const small=document.createElement('small');small.textContent=l.subtitle||'';txt.append(strong,small);
-  const pic=assetURL(l.imagePath,base);if(pic){const img=document.createElement('img');img.className='card-image';img.src=freshAsset(pic);img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';a.append(img)}
+  const pic=assetURL(l.imagePath,base);if(pic){const img=document.createElement('img');img.className='card-image';img.src=freshAsset(pic);img.alt='';img.draggable=false;img.loading='lazy';img.referrerPolicy='no-referrer';a.append(img)}
   const arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='↗';a.append(ic,txt,arrow);
   if(l.stylePath){const css=assetURL(l.stylePath,base);if(css&&/\.css(?:$|\?)/i.test(css)){const key='link-card-'+[...(l.stylePath||'')].reduce((n,ch)=>(n*31+ch.charCodeAt(0))>>>0,7);stylesheet(css,key);a.dataset.variant='custom'}else if(/^[\w-]{1,32}$/.test(l.stylePath))a.dataset.variant=l.stylePath}
   $('links').append(a)
